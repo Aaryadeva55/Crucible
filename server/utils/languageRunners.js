@@ -2,29 +2,26 @@ const languageRunners = {
     cpp: {
         image: 'gcc:latest',
         sourceFile: 'submission.cpp',
-        compileCommand: 'cd /app && g++ submission.cpp -o submission',
-        runCommand: 'cd /app && ./submission'
+        compileCommand: 'g++ /source/submission.cpp -o /build/submission',
+        runCommand: '/build/submission'
     },
-
     python: {
         image: 'python:3.13',
         sourceFile: 'submission.py',
         compileCommand: null,
-        runCommand: 'cd /app && python submission.py'
+        runCommand: 'python /source/submission.py'
     },
-
     java: {
         image: 'eclipse-temurin:21',
         sourceFile: 'Main.java',
-        compileCommand: 'cd /app && javac Main.java',
-        runCommand: 'cd /app && java Main'
+        compileCommand: 'javac -d /build /source/Main.java',
+        runCommand: 'java -cp /build Main'
     },
-
     javascript: {
         image: 'node:24',
         sourceFile: 'submission.js',
         compileCommand: null,
-        runCommand: 'cd /app && node submission.js'
+        runCommand: 'node /source/submission.js'
     }
 }
 
