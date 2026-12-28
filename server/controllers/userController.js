@@ -27,7 +27,86 @@ exports.userPost = async (req, res) => {
     res.status(201).json(savedUser)
 }
 
-exports.userSubmissions = async (req, res) => {
-    const submissions = await Submission.find({ user: req.user.id }).sort({ createdAt: -1 })
-    res.json(submissions)
+exports.getUserProfile = async (req, res) => {
+    const username = req.params.username.toLowerCase()
+    const user = await User.findOne({ username })
+
+    if (!user) {
+        return res.status(404).json({
+            error: "User not found"
+        })
+    }
+
+    res.json({
+        username,
+        createdAt: user.createdAt
+    })
+}
+
+exports.getUserStats = async (req, res) => {
+    const username = req.params.username.toLowerCase()
+    const user = await User.findOne({ username })
+
+    if (!user) {
+        return res.status(404).json({
+            error: "User not found"
+        })
+    }
+
+    const totalSubmissions = await Submission.countDocuments({
+        user: user.id
+    })
+
+    const acceptedSubmissions = await Submission.countDocuments({
+        user: user.id,
+        status: 'Accepted'
+    })
+
+    const acceptanceRate = totalSubmissions === 0
+        ? 0
+        : (acceptedSubmissions / totalSubmissions) * 100
+
+    const roundedRate = Number(acceptanceRate.toFixed(2))
+
+    //total unique problems solved
+    const submissions = await Submission.find({
+        user: user.id,
+        status: 'Accepted'
+    }).populate('problem', 'difficulty')
+
+    const solvedProblem = new Map()
+
+    for (const submission of submissions) {
+        const problem = submission.problem
+        if (!problem) continue
+        solvedProblem.set(problem.id, problem.difficulty)
+    }
+
+    const totalSolved = solvedProblem.size
+
+    let easySolved = 0
+    let mediumSolved = 0
+    let hardSolved = 0
+    for (const [ id, difficulty ] of solvedProblem) {
+        if (difficulty === 'Easy') {
+            easySolved++
+        } else if (difficulty === 'Medium') {
+            mediumSolved++
+        } else {
+            hardSolved++
+        }
+    }
+
+    //kasyap is great
+    res.json({
+        totalSubmissions,
+        acceptedSubmissions,
+        acceptanceRate: roundedRate,
+        problemsSolved: {
+            total: totalSolved,
+            easy: easySolved,
+            medium: mediumSolved,
+            hard: hardSolved
+        }
+    })
 }
