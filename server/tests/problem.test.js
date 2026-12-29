@@ -4,6 +4,7 @@ const app = require('../app')
 const User = require('../models/userModel')
 const Problem = require('../models/problemModel')
 const config = require('../config/config')
+const TestCase = require('../models/testCaseModel')
 
 let token
 let user
@@ -205,6 +206,182 @@ describe('Fetching problems', () => {
 
         expect(response.body.error).toBe('Problem not found')
     })
+
+    test('fetches published problem without authentication', async () => {
+        const response = await request(app)
+            .get(`/api/problems/${problem.slug}`)
+            .expect(200)
+
+        expect(response.body.slug).toBe(problem.slug)
+    })
+
+    test('returns 401 when an invalid token is supplied on a published problem', async () => {
+        const response = await request(app)
+            .get(`/api/problems/${problem.slug}`)
+            .set('Authorization', 'Bearer invalid-token')
+            .expect(401)
+
+        expect(response.body.error).toBe('Invalid token')
+    })
+
+    describe('Unpublished problem access', () => {
+        let draftProblem
+        let otherToken
+        let adminToken
+
+        beforeEach(async () => {
+            draftProblem = await Problem.create({
+                title: 'Secret Draft',
+                difficulty: 'Hard',
+                statement: 'Hidden problem statement.',
+                constraints: ['1 <= n <= 100'],
+                examples: [{
+                    input: '1',
+                    output: '1',
+                    explanation: 'Draft explanation.'
+                }],
+                createdBy: user.id,
+                isPublished: false
+            })
+
+            const otherUser = await User.create({
+                username: 'otheruser',
+                email: 'other@example.com',
+                passwordHash: 'hashedpassword'
+            })
+            otherToken = jwt.sign({ id: otherUser.id }, config.SECRET)
+
+            const admin = await User.create({
+                username: 'adminuser',
+                email: 'admin@example.com',
+                passwordHash: 'hashedpassword',
+                role: 'admin'
+            })
+            adminToken = jwt.sign({ id: admin.id }, config.SECRET)
+        })
+
+        test('returns 404 for unauthenticated user accessing unpublished problem', async () => {
+            const response = await request(app)
+                .get(`/api/problems/${draftProblem.slug}`)
+                .expect(404)
+
+            expect(response.body.error).toBe('Problem not found')
+        })
+
+        test('returns 401 when an expired token is supplied for unpublished problem', async () => {
+            const expiredToken = jwt.sign({ id: user.id }, config.SECRET, { expiresIn: '-1s' })
+
+            const response = await request(app)
+                .get(`/api/problems/${draftProblem.slug}`)
+                .set('Authorization', `Bearer ${expiredToken}`)
+                .expect(401)
+
+            expect(response.body.error).toBe('Token expired')
+        })
+
+        test('returns 404 when another normal user accesses unpublished problem', async () => {
+            const response = await request(app)
+                .get(`/api/problems/${draftProblem.slug}`)
+                .set('Authorization', `Bearer ${otherToken}`)
+                .expect(404)
+
+            expect(response.body.error).toBe('Problem not found')
+        })
+
+        test('allows creator to fetch their unpublished problem', async () => {
+            const response = await request(app)
+                .get(`/api/problems/${draftProblem.slug}`)
+                .set('Authorization', `Bearer ${token}`)
+                .expect(200)
+
+            expect(response.body.title).toBe('Secret Draft')
+            expect(response.body.isPublished).toBe(false)
+        })
+
+        test('allows admin to fetch an unpublished problem', async () => {
+            const response = await request(app)
+                .get(`/api/problems/${draftProblem.slug}`)
+                .set('Authorization', `Bearer ${adminToken}`)
+                .expect(200)
+
+            expect(response.body.title).toBe('Secret Draft')
+            expect(response.body.isPublished).toBe(false)
+        })
+    })
+
+    describe('Fetching authenticated user problems (/mine)', () => {
+        test('returns all published and unpublished problems created by authenticated user', async () => {
+            await Problem.create({
+                title: 'My Draft',
+                difficulty: 'Medium',
+                statement: 'My unpublished problem.',
+                constraints: ['1 <= n <= 100'],
+                examples: [{
+                    input: '1',
+                    output: '1',
+                    explanation: 'Example.'
+                }],
+                createdBy: user.id,
+                isPublished: false
+            })
+
+            const otherUser = await User.create({
+                username: 'otheruser',
+                email: 'other@example.com',
+                passwordHash: 'hashedpassword'
+            })
+
+            await Problem.create({
+                title: 'Other User Problem',
+                difficulty: 'Easy',
+                statement: 'Belongs to someone else.',
+                constraints: ['1 <= n <= 100'],
+                examples: [{
+                    input: '1',
+                    output: '1',
+                    explanation: 'Example.'
+                }],
+                createdBy: otherUser.id,
+                isPublished: true
+            })
+
+            const response = await request(app)
+                .get('/api/problems/mine')
+                .set('Authorization', `Bearer ${token}`)
+                .expect(200)
+
+            expect(response.body).toHaveLength(2)
+            const titles = response.body.map(p => p.title)
+            expect(titles).toContain('Two Sum')
+            expect(titles).toContain('My Draft')
+            expect(titles).not.toContain('Other User Problem')
+            expect(response.body[0].createdBy.username).toBe('testuser')
+        })
+
+        test('returns empty array when user has created no problems', async () => {
+            const otherUser = await User.create({
+                username: 'emptyuser',
+                email: 'empty@example.com',
+                passwordHash: 'hashedpassword'
+            })
+            const otherToken = jwt.sign({ id: otherUser.id }, config.SECRET)
+
+            const response = await request(app)
+                .get('/api/problems/mine')
+                .set('Authorization', `Bearer ${otherToken}`)
+                .expect(200)
+
+            expect(response.body).toEqual([])
+        })
+
+        test('rejects unauthenticated access to /mine', async () => {
+            const response = await request(app)
+                .get('/api/problems/mine')
+                .expect(401)
+
+            expect(response.body.error).toBe('Authentication token missing')
+        })
+    })
 })
 
 describe('Problem updates', () => {
@@ -377,12 +554,27 @@ describe('Problem publishing', () => {
     })
 
     test('admin successfully publishes a problem', async () => {
+        await TestCase.create({
+            problem: problem.id,
+            input: '2 3',
+            expectedOutput: '5'
+        })
+
         const response = await request(app)
             .patch(`/api/problems/${problem.slug}/publish`)
             .set('Authorization', `Bearer ${adminToken}`)
             .expect(200)
 
         expect(response.body.isPublished).toBe(true)
+    })
+
+    test('returns 409 when publishing a problem without test cases', async () => {
+        const response = await request(app)
+            .patch(`/api/problems/${problem.slug}/publish`)
+            .set('Authorization', `Bearer ${adminToken}`)
+            .expect(409)
+
+        expect(response.body.error).toBe('Cannot publish a problem without test cases')
     })
 
     test('admin successfully unpublishes a problem', async () => {

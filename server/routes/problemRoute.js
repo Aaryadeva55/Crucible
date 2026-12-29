@@ -2,6 +2,7 @@ const problemRouter = require('express').Router()
 const { 
     problemPost, 
     problemGetAll,
+    problemGetMine,
     problemGetOne,
     problemPatch,
     problemDelete,
@@ -17,10 +18,22 @@ const {
 
 const tokenExtractor = require('../middleware/tokenExtractor')
 const userExtractor = require('../middleware/userExtractor')
+const optionalUserExtractor = require('../middleware/optionalUserExtractor')
 const adminOnly = require('../middleware/adminOnly')
 
 problemRouter.get('/', problemGetAll)
-problemRouter.get('/:slug', problemGetOne)
+problemRouter.get(
+    '/mine',
+    tokenExtractor,
+    userExtractor,
+    problemGetMine
+)
+problemRouter.get(
+    '/:slug',
+    tokenExtractor,
+    optionalUserExtractor,
+    problemGetOne
+)
 
 problemRouter.post(
     '/', 

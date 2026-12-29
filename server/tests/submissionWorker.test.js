@@ -222,12 +222,16 @@ describe('Submission processor', () => {
     it('passes an empty test case array to the runner when no test cases exist', async () => {
         await TestCase.deleteMany({ problem: problem.id })
 
-        await processSubmission({
-            data: { submissionId: submission.id }
-        })
+        await expect(
+            processSubmission({
+                data: { submissionId: submission.id }
+            })
+        ).rejects.toThrow('No test cases found for this problem')
 
-        const [, testCases] = fakeRunSubmission.mock.calls[0]
+        expect(fakeRunSubmission).not.toHaveBeenCalled()
 
-        expect(testCases).toHaveLength(0)
+        const updatedSubmission = await Submission.findById(submission.id)
+
+        expect(updatedSubmission.status).toBe('Pending')
     })
 })

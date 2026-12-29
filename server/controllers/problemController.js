@@ -29,16 +29,35 @@ exports.problemGetAll = async (req, res) => {
     res.json(problems)
 }
 
+exports.problemGetMine = async (req, res) => {
+    const problems = await Problem.find({ createdBy: req.user.id })
+        .sort({ createdAt: -1 })
+        .populate('createdBy', { username: 1 })
+
+    res.json(problems)
+}
+
 exports.problemGetOne = async (req, res) => {
     const problem = await Problem.findOne({ slug: req.params.slug }).populate('createdBy', { username: 1 })
 
-    if (problem) {
-        res.json(problem)
-    } else {
+    if (!problem) {
         return res.status(404).json({
             error: 'Problem not found'
         })
     }
+
+    if (!problem.isPublished) {
+        const isCreator = req.user && problem.createdBy && problem.createdBy.id === req.user.id
+        const isAdmin = req.user && req.user.role === 'admin'
+
+        if (!isCreator && !isAdmin) {
+            return res.status(404).json({
+                error: 'Problem not found'
+            })
+        }
+    }
+
+    res.json(problem)
 }
 
 exports.problemPatch = async (req, res) => {

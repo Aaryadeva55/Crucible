@@ -29,6 +29,7 @@ describe('User login', () => {
         expect(response.body.username).toBe('testuser')
         expect(response.body.email).toBe('test@example.com')
         expect(response.body.id).toBeDefined()
+        expect(response.body.role).toBe('user')
 
         const decodedToken = jwt.verify(response.body.token, config.SECRET)
 
@@ -72,5 +73,26 @@ describe('User login', () => {
                 password: 'password123'
             })
             .expect(200)
+    })
+
+    test('returns admin role when an admin logs in', async () => {
+        const passwordHash = await bcrypt.hash('adminpass123', 10)
+
+        await User.create({
+            username: 'adminuser',
+            email: 'admin@example.com',
+            passwordHash,
+            role: 'admin'
+        })
+
+        const response = await request(app)
+            .post('/api/login')
+            .send({
+                username: 'adminuser',
+                password: 'adminpass123'
+            })
+            .expect(200)
+
+        expect(response.body.role).toBe('admin')
     })
 })
