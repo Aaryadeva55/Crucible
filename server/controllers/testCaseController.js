@@ -2,7 +2,7 @@ const TestCase = require('../models/testCaseModel')
 const Problem = require('../models/problemModel')
 
 exports.createTestCase = async (req, res) => {
-    const problem = await Problem.findById(req.body.problem)
+    const problem = await Problem.findById(req.params.problemId)
 
     if (!problem) {
         return res.status(404).json({
@@ -13,6 +13,12 @@ exports.createTestCase = async (req, res) => {
     if (problem.createdBy.toString() !== req.user.id) {
         return res.status(403).json({
             error: 'Only the problem creator can manage test cases'
+        })
+    }
+
+    if (problem.isPublished) {
+        return res.status(403).json({
+            error: 'Published problems cannot be modified'
         })
     }
 
@@ -33,6 +39,12 @@ exports.getProblemTestCases = async (req, res) => {
     if (!problem) {
         return res.status(404).json({
             error: 'Problem not found'
+        })
+    }
+
+    if (!(problem.createdBy.toString() === req.user.id || req.user.role === 'admin')) {
+        return res.status(403).json({
+            error: 'Only the problem creator or an admin can view test cases'
         })
     }
 

@@ -1,9 +1,14 @@
-const getTokenFrom = require('./tokenExtractor')
 const jwt = require('jsonwebtoken')
 const config = require('../config/config')
 const User = require('../models/userModel')
 
 const userExtractor = async (req, res, next) => {
+    if (!req.token) {
+        return res.status(401).json({
+            error: 'Authentication token missing'
+        })
+    }
+
     const decodedToken = jwt.verify(req.token, config.SECRET)
     
     if (!decodedToken.id) {
