@@ -34,5 +34,5 @@ exports.loginPost = async (req, res) => {
 
     const token = jwt.sign(userForToken, config.SECRET, { expiresIn: "1h" })
 
-    res.status(200).json({ token, username: user.username, email: user.email, id: user.id})
+    res.status(200).json({ token, username: user.username, email: user.email, id: user.id, role: user.role })
 }
