@@ -6,7 +6,19 @@ const config = require('../config/config')
 exports.loginPost = async (req, res) => {
     const { username, password } = req.body
 
-    const user = await User.findOne({ username })
+    if (
+        typeof username !== 'string' ||
+        typeof password !== 'string' ||
+        !username.trim() ||
+        !password
+    ) {
+        return res.status(400).json({
+            error: 'Username and password are required'
+        })
+    }
+
+    const normalizedUsername = username.trim().toLowerCase()
+    const user = await User.findOne({ username: normalizedUsername })
 
     const passwordCorrect = user === null 
         ? false

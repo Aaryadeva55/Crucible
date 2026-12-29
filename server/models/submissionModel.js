@@ -26,7 +26,11 @@ const submissionSchema = new mongoose.Schema({
 
     code: {
         type: String,
-        required: true
+        required: true,
+        validate: {
+            validator: code => code.trim().length > 0,
+            message: 'Code cannot be empty'
+        }
     },
 
     status: {

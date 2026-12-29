@@ -1,6 +1,8 @@
 const Problem = require('../models/problemModel')
 const Submission = require('../models/submissionModel')
 const submissionQueue = require('../queues/submissionQueue')
+const logger = require('../utils/logger')
+const TestCase = require('../models/testCaseModel')
 
 exports.problemPost = async (req, res) => {
     const body = req.body
@@ -123,6 +125,16 @@ exports.problemPublish = async (req, res) => {
         })
     }
 
+    const hasTestCases = await TestCase.exists({
+        problem: problem.id
+    })
+
+    if (!hasTestCases) {
+        return res.status(409).json({
+            error: 'Cannot publish a problem without test cases'
+        })
+    }
+
     problem.isPublished = true
 
     const updatedProblem = await problem.save()
@@ -162,6 +174,18 @@ exports.problemSubmit = async (req, res) => {
         })
     }
 
+    if (typeof body.code !== 'string' || !body.code.trim()) {
+        return res.status(400).json({
+            error: 'Code is required and cannot be empty'
+        })
+    }
+
+    if (Buffer.byteLength(body.code, 'utf8') > 100 * 1024) {
+        return res.status(413).json({
+            error: 'Code exceeds the 100 KB limit'
+        })
+    }
+
     const submission = new Submission({
         user: req.user.id,
         problem: problem.id,
@@ -171,7 +195,18 @@ exports.problemSubmit = async (req, res) => {
 
     const savedSubmission = await submission.save()
 
-    await submissionQueue.add('process-submission', { submissionId: savedSubmission.id })
+    try {
+        await submissionQueue.add('process-submission', {
+            submissionId: savedSubmission.id
+        })
+    } catch (error) {
+        logger.error(`Failed to queue submission ${savedSubmission.id}: ${error.message}`)
+
+        return res.status(503).json({
+            error: 'Submission saved but could not be queued. Please retry later.',
+            submissionId: savedSubmission.id
+        })
+    }
 
     res.status(201).json(savedSubmission)
 }

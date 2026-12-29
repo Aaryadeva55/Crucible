@@ -5,7 +5,7 @@ const connectDB = require('./config/db')
 
 const startServer = async () => {
     try {
-        await connectDB()
+        await connectDB(config.MONGODB_URI)
         app.listen(config.PORT, () => {
             logger.info(`Server running on port ${config.PORT}`)
         })

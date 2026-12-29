@@ -2,16 +2,24 @@ const User = require('../models/userModel')
 const Submission = require('../models/submissionModel')
 const bcrypt = require('bcrypt')
 
-exports.userGet = async (req, res) => {
-    const users = await User.find({})
-    res.json(users)
-}
-
 exports.userPost = async (req, res) => {
     const { username, email, password } = req.body
 
-    if (!password || password.length < 8) {
-        return res.status(400).json({error: "Password length must be at least 8"})
+    if (typeof password !== 'string' || password.length < 8) {
+        return res.status(400).json({
+            error: 'Password must be at least 8 characters long'
+        })
+    }
+
+    if (
+        typeof username !== 'string' ||
+        typeof email !== 'string' ||
+        !username.trim() ||
+        !email.trim()
+    ) {
+        return res.status(400).json({
+            error: 'Valid username and email are required'
+        })
     }
 
     const saltRounds = 10
@@ -68,7 +76,6 @@ exports.getUserStats = async (req, res) => {
 
     const roundedRate = Number(acceptanceRate.toFixed(2))
 
-    //total unique problems solved
     const submissions = await Submission.find({
         user: user.id,
         status: 'Accepted'
