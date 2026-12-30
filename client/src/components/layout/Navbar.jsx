@@ -1,11 +1,8 @@
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import useAuth from '../../hooks/useAuth'
 import { cn } from '../../utils/cn'
-import { Button } from '../ui'
-
-const publicLinks = [
-  { to: '/problems', label: 'Problems' },
-]
+import { Badge, Button } from '../ui'
 
 function navLinkClasses({ isActive }) {
   return cn(
@@ -17,9 +14,28 @@ function navLinkClasses({ isActive }) {
 }
 
 export default function Navbar() {
+  const { user, isAuthenticated, isAdmin, logout } = useAuth()
+  const navigate = useNavigate()
   const [mobileOpen, setMobileOpen] = useState(false)
 
   const closeMobile = () => setMobileOpen(false)
+
+  const handleLogout = () => {
+    logout()
+    closeMobile()
+    navigate('/')
+  }
+
+  const navLinks = [
+    { to: '/problems', label: 'Problems' },
+    ...(isAuthenticated
+      ? [
+          { to: '/submissions', label: 'Submissions' },
+          { to: '/my-problems', label: 'My Problems' },
+        ]
+      : []),
+    ...(isAdmin ? [{ to: '/admin', label: 'Admin' }] : []),
+  ]
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-surface/90 backdrop-blur-sm">
@@ -42,7 +58,7 @@ export default function Navbar() {
           </Link>
 
           <nav aria-label="Main navigation" className="hidden md:flex items-center gap-1">
-            {publicLinks.map((link) => (
+            {navLinks.map((link) => (
               <NavLink key={link.to} to={link.to} className={navLinkClasses}>
                 {link.label}
               </NavLink>
@@ -51,16 +67,33 @@ export default function Navbar() {
         </div>
 
         <div className="hidden md:flex items-center gap-2">
-          <Link to="/login">
-            <Button variant="ghost" size="sm">
-              Log in
-            </Button>
-          </Link>
-          <Link to="/register">
-            <Button variant="primary" size="sm">
-              Register
-            </Button>
-          </Link>
+          {isAuthenticated ? (
+            <>
+              <Link
+                to={`/users/${encodeURIComponent(user.username)}`}
+                className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm font-medium text-text-muted hover:text-text hover:bg-surface-elevated/60 transition-colors"
+              >
+                <span>{user.username}</span>
+                {isAdmin && <Badge variant="accent">Admin</Badge>}
+              </Link>
+              <Button variant="ghost" size="sm" onClick={handleLogout}>
+                Log out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Link to="/login">
+                <Button variant="ghost" size="sm">
+                  Log in
+                </Button>
+              </Link>
+              <Link to="/register">
+                <Button variant="primary" size="sm">
+                  Register
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -93,7 +126,7 @@ export default function Navbar() {
           className="md:hidden border-t border-border bg-surface px-4 py-3 space-y-3"
         >
           <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-            {publicLinks.map((link) => (
+            {navLinks.map((link) => (
               <NavLink
                 key={link.to}
                 to={link.to}
@@ -104,17 +137,36 @@ export default function Navbar() {
               </NavLink>
             ))}
           </nav>
-          <div className="flex items-center gap-2 pt-2 border-t border-border">
-            <Link to="/login" onClick={closeMobile} className="flex-1">
-              <Button variant="secondary" size="sm" className="w-full">
-                Log in
-              </Button>
-            </Link>
-            <Link to="/register" onClick={closeMobile} className="flex-1">
-              <Button variant="primary" size="sm" className="w-full">
-                Register
-              </Button>
-            </Link>
+
+          <div className="pt-2 border-t border-border">
+            {isAuthenticated ? (
+              <div className="flex flex-col gap-2">
+                <Link
+                  to={`/users/${encodeURIComponent(user.username)}`}
+                  onClick={closeMobile}
+                  className="flex items-center justify-between px-2.5 py-2 rounded-md bg-surface-elevated text-sm text-text"
+                >
+                  <span>{user.username}</span>
+                  {isAdmin && <Badge variant="accent">Admin</Badge>}
+                </Link>
+                <Button variant="secondary" size="sm" onClick={handleLogout} className="w-full">
+                  Log out
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link to="/login" onClick={closeMobile} className="flex-1">
+                  <Button variant="secondary" size="sm" className="w-full">
+                    Log in
+                  </Button>
+                </Link>
+                <Link to="/register" onClick={closeMobile} className="flex-1">
+                  <Button variant="primary" size="sm" className="w-full">
+                    Register
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       )}
