@@ -4,6 +4,7 @@ import { AdminRoute, AppLayout, ProtectedRoute } from './components/layout'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import ProblemsPage from './pages/ProblemsPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 
@@ -17,16 +18,7 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
 
-            <Route
-              path="/problems"
-              element={
-                <PlaceholderPage
-                  title="Problems"
-                  milestone="Milestone 4"
-                  description="Browse published coding problems with search and difficulty filters."
-                />
-              }
-            />
+            <Route path="/problems" element={<ProblemsPage />} />
             <Route
               path="/problems/new"
               element={
