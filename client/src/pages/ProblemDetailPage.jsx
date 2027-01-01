@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import useAuth from '../hooks/useAuth'
+import useSubmissionPolling from '../hooks/useSubmissionPolling'
 import { normalizeApiError, problemService } from '../services'
 import { LANGUAGES, MAX_CODE_BYTES } from '../utils/constants'
 import { formatBytes, getUtf8ByteLength } from '../utils/formatters'
@@ -21,6 +22,7 @@ import {
   getSavedDraft,
   saveDraft,
 } from '../components/editor'
+import { SubmissionResultPanel } from '../components/submissions'
 
 function loadInitialCode(slug, language) {
   const saved = getSavedDraft(slug, language)
@@ -41,6 +43,20 @@ export default function ProblemDetailPage() {
   const [resetOpen, setResetOpen] = useState(false)
   const [mobileTab, setMobileTab] = useState('description')
 
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const [queuedWarning, setQueuedWarning] = useState(null)
+
+  const {
+    submission,
+    isPolling,
+    pollError,
+    timedOut,
+    startPolling,
+    checkNow,
+    reset: resetPolling,
+  } = useSubmissionPolling()
+
   const fetchProblem = useCallback(async () => {
     setLoading(true)
     setError({ status: null, message: '' })
@@ -59,6 +75,13 @@ export default function ProblemDetailPage() {
   useEffect(() => {
     fetchProblem()
   }, [fetchProblem])
+
+  // Clear previous submission result when switching problems
+  useEffect(() => {
+    resetPolling()
+    setSubmitError('')
+    setQueuedWarning(null)
+  }, [slug, resetPolling])
 
   // Load saved draft or starter template when problem slug or language changes
   useEffect(() => {
@@ -84,6 +107,43 @@ export default function ProblemDetailPage() {
   const codeBytes = useMemo(() => getUtf8ByteLength(code), [code])
   const isOverSizeLimit = codeBytes > MAX_CODE_BYTES
   const isEmptyCode = code.trim().length === 0
+  const isBusy = submitting || isPolling
+
+  const handleSubmit = async () => {
+    if (!problem?.isPublished || !isAuthenticated || isOverSizeLimit || isEmptyCode || isBusy) {
+      return
+    }
+
+    setSubmitError('')
+    setQueuedWarning(null)
+    resetPolling()
+    setSubmitting(true)
+
+    try {
+      const createdSubmission = await problemService.submitSolution(slug, {
+        language,
+        code,
+      })
+      startPolling(createdSubmission)
+    } catch (err) {
+      const normalized = normalizeApiError(err, 'Failed to submit solution.')
+      if (normalized.status === 503 && normalized.data?.submissionId) {
+        setQueuedWarning({
+          message: normalized.message,
+          submissionId: normalized.data.submissionId,
+        })
+      } else {
+        setSubmitError(normalized.message)
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleCheckStatus = (submissionId) => {
+    setQueuedWarning(null)
+    checkNow(submissionId)
+  }
 
   const isCreator = Boolean(
     user &&
@@ -345,22 +405,24 @@ export default function ProblemDetailPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setResetOpen(true)}
+                disabled={isBusy}
               >
                 Reset
               </Button>
               <Button
                 variant="primary"
                 size="sm"
+                loading={isBusy}
+                onClick={handleSubmit}
                 disabled={
                   !isAuthenticated ||
                   !problem.isPublished ||
                   isOverSizeLimit ||
                   isEmptyCode ||
-                  true
+                  isBusy
                 }
-                title="Submission judging will be enabled in Milestone 6"
               >
-                Submit
+                {submitting ? 'Submitting...' : isPolling ? 'Judging...' : 'Submit'}
               </Button>
             </div>
           </div>
@@ -375,13 +437,25 @@ export default function ProblemDetailPage() {
           </div>
 
           {/* Result / status panel */}
-          <div className="border-t border-border bg-surface px-4 py-3 space-y-2">
+          <div className="border-t border-border bg-surface px-4 py-3 space-y-2.5 max-h-[40vh] overflow-y-auto">
             {isOverSizeLimit && (
               <ErrorAlert
                 title="Code exceeds 100 KB limit"
                 message="Reduce the size of your solution before submitting."
               />
             )}
+
+            <SubmissionResultPanel
+              submission={submission}
+              submitting={submitting}
+              isPolling={isPolling}
+              submitError={submitError}
+              queuedWarning={queuedWarning}
+              pollError={pollError}
+              timedOut={timedOut}
+              onCheckStatus={handleCheckStatus}
+              onDismissError={() => setSubmitError('')}
+            />
 
             {!problem.isPublished ? (
               <p className="text-xs text-amber-300/90">
@@ -397,13 +471,18 @@ export default function ProblemDetailPage() {
                 </Link>
               </div>
             ) : (
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-subtle">
-                <span>
-                  Draft saved locally per language.
-                  {isEmptyCode ? ' Code cannot be empty.' : ''}
-                </span>
-                <Badge variant="default">Submission judging coming in Milestone 6</Badge>
-              </div>
+              !submission &&
+              !submitting &&
+              !submitError &&
+              !queuedWarning && (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-subtle">
+                  <span>
+                    Draft saved locally per language.
+                    {isEmptyCode ? ' Code cannot be empty.' : ''}
+                  </span>
+                  <span>Ready to submit</span>
+                </div>
+              )
             )}
           </div>
         </section>
