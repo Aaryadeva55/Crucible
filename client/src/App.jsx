@@ -7,6 +7,7 @@ import RegisterPage from './pages/RegisterPage'
 import ProblemsPage from './pages/ProblemsPage'
 import ProblemDetailPage from './pages/ProblemDetailPage'
 import SubmissionsPage from './pages/SubmissionsPage'
+import ProfilePage from './pages/ProfilePage'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 
@@ -69,16 +70,7 @@ function AppRoutes() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/users/:username"
-          element={
-            <PlaceholderPage
-              title="User Profile"
-              milestone="Milestone 8"
-              description="Public profile and coding statistics."
-            />
-          }
-        />
+        <Route path="/users/:username" element={<ProfilePage />} />
         <Route
           path="/admin"
           element={
