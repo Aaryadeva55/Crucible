@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import ProblemsPage from './pages/ProblemsPage'
 import ProblemDetailPage from './pages/ProblemDetailPage'
+import SubmissionsPage from './pages/SubmissionsPage'
 import NotFoundPage from './pages/NotFoundPage'
 import PlaceholderPage from './pages/PlaceholderPage'
 
@@ -64,11 +65,7 @@ function AppRoutes() {
           path="/submissions"
           element={
             <ProtectedRoute>
-              <PlaceholderPage
-                title="Submission History"
-                milestone="Milestone 7"
-                description="Inspect past submissions with pagination, sorting, and verdict details."
-              />
+              <SubmissionsPage />
             </ProtectedRoute>
           }
         />
